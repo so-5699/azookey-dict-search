@@ -27,6 +27,9 @@
     -webkit-font-smoothing:antialiased;
   }
   button,input{min-height:2.75rem}
+  button,a{-webkit-tap-highlight-color:transparent; transition:transform .1s ease, opacity .15s ease, background-color .15s ease, filter .15s ease}
+  button:active,a:active{transform:scale(.92)}
+  button.pressed,a.pressed{transform:scale(.92); opacity:.6}
   main{margin:0 auto; width:100%; max-width:42rem; padding:0 1.25rem 4rem}
   .strip{
     position:sticky; top:0; z-index:20; margin:0 -1.25rem;
@@ -441,6 +444,13 @@ function searchDict(q, target, mode, limit){
 }
 
 // ---------- UI ----------
+// 押したことが分かる小さな反応（全ボタン共通）
+document.addEventListener("pointerdown", (e) => {
+  const t = e.target.closest("button, a");
+  if (!t) return;
+  t.classList.add("pressed");
+  setTimeout(() => t.classList.remove("pressed"), 180);
+});
 let target = "both", mode = "exact";
 function segWire(id, set){
   const el = document.getElementById(id);

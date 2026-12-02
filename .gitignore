@@ -1,0 +1,5 @@
+# 平文データはリポジトリに含めない（暗号化済みの enc-*.txt と meta.json だけを置く）
+data/dict-*.txt
+data/manifest.json
+data/pos.json
+data/proposals.json

@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>azooKey辞書検索</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#f2f2f7; --surface:#ffffff; --surface-alt:#e3e3e8; --thumb:#ffffff;
+    --text:#000000; --dim:#6c6c70; --border:#d1d1d6;
+    --accent:#007aff; --moss:#34c759; --danger:#ff3b30;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#000000; --surface:#1c1c1e; --surface-alt:#2c2c2e; --thumb:#636366;
+      --text:#ffffff; --dim:#98989f; --border:#38383a;
+      --accent:#0a84ff; --moss:#30d158; --danger:#ff453a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  button,input{min-height:2.75rem}
+  main{margin:0 auto; width:100%; max-width:42rem; padding:0 1.25rem 4rem}
+  .strip{
+    position:sticky; top:0; z-index:20; margin:0 -1.25rem;
+    display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.25rem 1rem;
+    border-bottom:1px solid var(--border);
+    background:color-mix(in srgb, var(--bg) 78%, transparent);
+    -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px);
+    padding:.75rem 1.25rem; font-family:ui-monospace,Menlo,monospace; font-size:11px; color:var(--dim);
+  }
+  .display{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic","Noto Sans JP",system-ui,sans-serif}
+  section.search{padding-top:2.5rem}
+  .kicker{font-size:.875rem; color:var(--dim); margin:0}
+  h1{font-size:32px; font-weight:700; line-height:1.35; margin:.5rem 0 0}
+  h2{font-size:1.125rem; font-weight:700; margin:0}
+  form{margin-top:1.5rem}
+  .searchbox{display:flex; align-items:center; overflow:hidden; border-radius:12px; background:var(--surface-alt)}
+  .searchbox input{
+    min-width:0; flex:1; background:transparent; border:0; outline:none;
+    padding:.75rem 1rem; font-size:1.25rem; color:var(--text);
+  }
+  .searchbox input::placeholder{font-size:1rem; color:var(--dim)}
+  .clearbtn{flex-shrink:0; background:none; border:0; padding:0 .5rem; font-size:1.5rem; line-height:1; color:var(--dim); cursor:pointer; min-height:auto}
+  .submitbtn{flex-shrink:0; background:none; border:0; padding:0 1rem; font-size:17px; font-weight:600; color:var(--accent); cursor:pointer}
+  .submitbtn:disabled{opacity:.4}
+  .error{margin-top:.5rem; font-size:.875rem; color:var(--danger)}
+  .segs{display:flex; flex-direction:column; gap:.625rem; margin-top:1rem}
+  .segrow{display:flex; align-items:center; gap:.5rem}
+  .segrow .lab{width:2.5rem; flex-shrink:0; font-size:.75rem; color:var(--dim)}
+  .seg{display:inline-flex; gap:2px; border-radius:10px; background:var(--surface-alt); padding:2px}
+  .seg button{
+    border:0; cursor:pointer; min-height:36px; border-radius:8px; padding:0 .875rem; font-size:.875rem;
+    background:transparent; color:var(--dim);
+  }
+  .seg button.active{background:var(--thumb); font-weight:600; color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  .card{border-radius:16px; background:var(--surface); padding:1.25rem}
+  .verdict{font-size:26px; font-weight:700; line-height:1.35; display:flex; align-items:baseline; gap:.625rem; margin:0}
+  .dot{width:.75rem; height:.75rem; flex-shrink:0; border-radius:9999px; transform:translateY(-2px)}
+  .sub{margin-top:.25rem; font-size:.875rem; color:var(--dim)}
+  .note-strong{margin-top:.25rem; font-size:.875rem; font-weight:700}
+  ol.results, ol.proposals{list-style:none; margin:1.5rem 0 0; padding:0 .1rem 0 1rem; border-radius:16px; background:var(--surface)}
+  ol.proposals{margin-top:1rem; padding-left:1rem}
+  ol.results li, ol.proposals li{
+    display:flex; flex-wrap:wrap; align-items:baseline; gap:.25rem .75rem;
+    padding:.875rem 0; border-bottom:1px solid var(--border);
+  }
+  ol.results li:last-child, ol.proposals li:last-child{border-bottom:0}
+  .word{font-size:1.5rem; font-weight:700}
+  .pword{font-size:1.25rem; font-weight:700}
+  .ruby{font-size:.875rem; color:var(--dim)}
+  .ruby code{font-family:ui-monospace,Menlo,monospace; font-size:.75rem; margin-left:.375rem}
+  .poschip{border-radius:9999px; background:var(--surface-alt); padding:.125rem .625rem; font-size:.75rem; font-weight:700}
+  .posdetail{font-size:.75rem; color:var(--dim)}
+  .meta{margin-left:auto; font-family:ui-monospace,Menlo,monospace; font-size:11px; color:var(--dim)}
+  .state-open{border-radius:9999px; padding:.125rem .625rem; font-size:.75rem; font-weight:700; background:var(--accent); color:#fff}
+  .state-closed{border-radius:9999px; padding:.125rem .625rem; font-size:.75rem; font-weight:700; background:var(--surface-alt); color:var(--dim)}
+  .chips{display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.75rem}
+  .chip{border-radius:9999px; background:var(--surface-alt); padding:.25rem .75rem; font-size:1rem}
+  .status-sec{margin-top:4rem; border-top:1px solid var(--border); padding-top:1.5rem}
+  dl.status{
+    margin:1rem 0 0; display:grid; grid-template-columns:auto 1fr; gap:.5rem 1.5rem;
+    border-radius:16px; background:var(--surface); padding:1.25rem; font-size:.875rem;
+  }
+  dl.status dt{color:var(--dim)}
+  dl.status dd{margin:0}
+  .fineprint{margin-top:.75rem; font-size:.75rem; line-height:1.7; color:var(--dim)}
+  a{color:inherit}
+  .loadingbar{height:4px; border-radius:2px; background:var(--surface-alt); overflow:hidden; margin-top:1rem}
+  .loadingbar > div{height:100%; background:var(--accent); width:0%; transition:width .2s}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <div class="strip">
+    <span>azooKey_dictionary_storage</span>
+    <span id="stripStatus">ロック中</span>
+  </div>
+
+  <section id="unlockSec" style="padding-top:2.5rem">
+    <p class="kicker">自分専用ページ</p>
+    <h1 class="display">パスワードで開く</h1>
+    <p class="sub" style="margin-top:.75rem;line-height:1.7">
+      辞書データはパスワードで暗号化して置いてあります。パスワードを入れると、この端末の中だけで復号して検索できるようになります。データがサーバーに送られることはありません。
+    </p>
+    <form id="unlockForm" style="margin-top:1.25rem">
+      <div class="searchbox">
+        <input id="pass" type="password" aria-label="パスワード" placeholder="パスワード" autocomplete="current-password" />
+        <button type="submit" id="unlockBtn" class="submitbtn">開く</button>
+      </div>
+      <p id="unlockError" class="error hidden"></p>
+      <div id="loadBox" class="hidden">
+        <div class="loadingbar"><div id="loadFill"></div></div>
+        <p id="loadText" class="sub">読み込んでいます…</p>
+      </div>
+    </form>
+  </section>
+
+  <section class="search hidden" id="searchSec">
+    <p class="kicker">azooKey 本体辞書（かな漢字変換）</p>
+    <h1 class="display">その言葉、入ってる？</h1>
+
+    <form id="searchForm">
+      <div class="searchbox">
+        <input id="q" aria-label="調べたい単語" placeholder="例：東京 ／ トウキョウ ／ とうきょう" autocomplete="off" />
+        <button type="button" id="clearBtn" class="clearbtn hidden" aria-label="入力をクリア">×</button>
+        <button type="submit" id="submitBtn" class="submitbtn" disabled>検索</button>
+      </div>
+      <p id="queryError" class="error hidden"></p>
+      <div class="segs">
+        <div class="segrow">
+          <span class="lab">対象</span>
+          <div class="seg" role="radiogroup" aria-label="対象" id="segTarget">
+            <button type="button" data-v="both" class="active">両方</button>
+            <button type="button" data-v="ruby">読み</button>
+            <button type="button" data-v="word">表記</button>
+          </div>
+        </div>
+        <div class="segrow">
+          <span class="lab">一致</span>
+          <div class="seg" role="radiogroup" aria-label="一致" id="segMode">
+            <button type="button" data-v="exact" class="active">完全一致</button>
+            <button type="button" data-v="prefix">前方一致</button>
+            <button type="button" data-v="partial">部分一致</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section id="resultSec" style="margin-top:2.5rem" aria-live="polite"></section>
+
+  <section class="status-sec hidden" id="statusSec">
+    <h2 class="display">辞書の状態</h2>
+    <dl class="status" id="statusDl"></dl>
+    <p class="fineprint">
+      このページは GitHub Pages で動く静的版です。検索はすべてこの端末の中で行われ、入力した単語が外部に送られることはありません。
+      辞書データは <a href="https://github.com/azooKey/azooKey_dictionary_storage" target="_blank" rel="noreferrer">azooKey/azooKey_dictionary_storage</a>（Apache License 2.0）の取り込み時点のスナップショットで、自動更新はされません。
+      追加提案は <a href="https://github.com/azooKey/azooKey_hotfix_dictionary_storage/issues?q=is%3Aissue" target="_blank" rel="noreferrer">azooKey_hotfix_dictionary_storage のイシュー</a> の同期時点のスナップショットです。
+    </p>
+  </section>
+</main>
+
+<script>
+"use strict";
+// ---------- かな変換（元のスペースのサーバー実装と同じ） ----------
+const toKatakana = (s) => s.replace(/[ぁ-ゖゝゞ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+const toHiragana = (s) => s.replace(/[ァ-ヶヽヾ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---------- 品詞 ----------
+let POS_BY_ID = [];
+function posFields(cid){ const raw = POS_BY_ID[cid]; return raw ? raw.split(",") : null; }
+function posSimpleLabel(f){
+  const [pos, sub1, sub2, sub3] = f;
+  if (pos === "名詞"){
+    if (sub1 === "固有名詞"){
+      if (sub2 === "地域") return "地名";
+      if (sub2 === "人名"){
+        if (sub3 === "姓") return "人名（姓）";
+        if (sub3 === "名") return "人名（名）";
+        return "人名";
+      }
+      if (sub2 === "組織") return "組織名";
+      return "固有名詞";
+    }
+    if (sub1 === "一般") return "一般名詞";
+    if (sub1 === "サ変接続") return "サ変名詞";
+    if (sub1 === "数") return "数";
+    if (sub1 === "代名詞") return "代名詞";
+    if (sub1 === "形容動詞語幹") return "形容動詞語幹";
+    if (sub1 === "接尾") return sub2 && sub2 !== "*" ? `名詞（接尾・${sub2}）` : "名詞（接尾）";
+    if (sub1 === "非自立") return "名詞（非自立）";
+    if (sub1) return `名詞（${sub1}）`;
+    return "名詞";
+  }
+  return pos ?? "その他";
+}
+function posFor(lcid, rcid){
+  const f = posFields(lcid) ?? posFields(rcid);
+  if (!f) return null;
+  return { label: posSimpleLabel(f), detail: f.filter((x) => x && x !== "*").join("・") };
+}
+
+// ---------- データ ----------
+let MANIFEST = null;
+let RUBYS = [];            // 読み一覧
+let E_RUBY = null;         // Int32Array: エントリ→読みindex
+let E_WORD = [];           // 表記
+let E_LCID = null, E_RCID = null, E_MID = null, E_SCORE = null;
+let PROPOSALS = [];
+let ready = false;
+
+function b64ToBytes(b64){
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function unlock(passphrase){
+  const loadBox = document.getElementById("loadBox");
+  const loadText = document.getElementById("loadText");
+  const loadFill = document.getElementById("loadFill");
+  loadBox.classList.remove("hidden");
+
+  // 暗号化シャードを集める
+  const meta = await (await fetch("data/meta.json")).json();
+  const names = meta.encShards;
+  const chunks = new Array(names.length);
+  let done = 0;
+  await Promise.all(names.map(async (name, i) => {
+    chunks[i] = await (await fetch("data/" + name)).text();
+    done++;
+    loadFill.style.width = Math.round((done / names.length) * 70) + "%";
+    loadText.textContent = `暗号化データを読み込んでいます… ${done}/${names.length}`;
+  }));
+  const joined = chunks.join("");
+  const nl = joined.indexOf("\n");
+  const header = JSON.parse(joined.slice(0, nl));
+  const cipherBytes = b64ToBytes(joined.slice(nl + 1).replace(/\s+/g, ""));
+
+  // 鍵を導出して復号（パスワードが違うとここで失敗する）
+  loadText.textContent = "復号しています…";
+  const baseKey = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: b64ToBytes(header.salt), iterations: header.iter, hash: "SHA-256" },
+    baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const gz = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: b64ToBytes(header.iv) }, key, cipherBytes);
+
+  loadText.textContent = "展開しています…";
+  loadFill.style.width = "85%";
+  const plainBuf = await new Response(
+    new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip")),
+  ).arrayBuffer();
+  const plain = new TextDecoder().decode(plainBuf);
+
+  // センチネル区切りでファイルを復元
+  const files = new Map();
+  for (const part of plain.split("\u0001FILE:")){
+    if (!part) continue;
+    const cut = part.indexOf("\n");
+    files.set(part.slice(0, cut), part.slice(cut + 1));
+  }
+  MANIFEST = JSON.parse(files.get("manifest.json"));
+  POS_BY_ID = JSON.parse(files.get("pos.json"));
+  PROPOSALS = JSON.parse(files.get("proposals.json"));
+  const texts = MANIFEST.shards.map((name) => files.get(name));
+
+  let entryTotal = MANIFEST.entryCount;
+  E_RUBY = new Int32Array(entryTotal);
+  E_LCID = new Int32Array(entryTotal);
+  E_RCID = new Int32Array(entryTotal);
+  E_MID = new Int32Array(entryTotal);
+  E_SCORE = new Float32Array(entryTotal);
+  E_WORD = new Array(entryTotal);
+  let n = 0;
+  for (const text of texts){
+    let rubyIdx = -1;
+    for (const line of text.split("\n")){
+      if (!line) continue;
+      const tab = line.indexOf("\t");
+      if (tab === -1){ // 読みヘッダ行
+        rubyIdx = RUBYS.length;
+        RUBYS.push(line);
+        continue;
+      }
+      const p1 = line.indexOf("\t", tab + 1);
+      const p2 = line.indexOf("\t", p1 + 1);
+      const p3 = line.indexOf("\t", p2 + 1);
+      E_RUBY[n] = rubyIdx;
+      E_WORD[n] = line.slice(0, tab);
+      E_LCID[n] = +line.slice(tab + 1, p1);
+      E_RCID[n] = +line.slice(p1 + 1, p2);
+      E_MID[n] = +line.slice(p2 + 1, p3);
+      E_SCORE[n] = +line.slice(p3 + 1);
+      n++;
+    }
+  }
+  if (n !== entryTotal){
+    // 件数が合わない場合は実際の件数に合わせる（表示上の安全策）
+    E_RUBY = E_RUBY.slice(0, n); E_LCID = E_LCID.slice(0, n);
+    E_RCID = E_RCID.slice(0, n); E_MID = E_MID.slice(0, n);
+    E_SCORE = E_SCORE.slice(0, n); E_WORD.length = n;
+    MANIFEST.entryCount = n;
+  }
+  ready = true;
+  loadFill.style.width = "100%";
+  document.getElementById("unlockSec").classList.add("hidden");
+  document.getElementById("searchSec").classList.remove("hidden");
+  document.getElementById("statusSec").classList.remove("hidden");
+  document.getElementById("submitBtn").disabled = false;
+  try { sessionStorage.setItem("azdict-pass", passphrase); } catch {}
+  renderStatus();
+}
+
+function fmtDT(iso){
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("ja-JP", { timeZone:"Asia/Tokyo", year:"numeric", month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" });
+}
+function fmtD(iso){
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("ja-JP", { timeZone:"Asia/Tokyo", year:"numeric", month:"numeric", day:"numeric" });
+}
+function renderStatus(){
+  const m = MANIFEST;
+  const ref = m.upstreamRef
+    ? (m.upstreamRefKind === "branch" ? `branch ${m.upstreamRef}` : m.upstreamRef)
+    : "参照元未記録";
+  document.getElementById("stripStatus").textContent =
+    `${ref} · commit ${(m.upstreamSha || "—").slice(0,7)} · ${m.entryCount.toLocaleString()}件`;
+  const repo = "https://github.com/azooKey/azooKey_dictionary_storage";
+  const refUrl = m.upstreamRefKind === "branch" ? `${repo}/tree/${m.upstreamRef}` : `${repo}/releases/tag/${m.upstreamRef}`;
+  document.getElementById("statusDl").innerHTML = `
+    <dt>収録件数</dt><dd>${m.entryCount.toLocaleString()} 件（読み ${m.rubyCount.toLocaleString()} 種）</dd>
+    <dt>参照元</dt><dd>${m.upstreamRef ? `<a href="${refUrl}" target="_blank" rel="noreferrer">${esc(m.upstreamRef)}</a><span style="color:var(--dim)">（${m.upstreamRefKind === "branch" ? "ブランチ" : "リリース"}）</span>` : "—"}</dd>
+    <dt>上流コミット</dt><dd style="font-family:ui-monospace,Menlo,monospace;font-size:.75rem;line-height:1.5">${m.upstreamSha ? `<a href="${repo}/commit/${m.upstreamSha}" target="_blank" rel="noreferrer">${esc(m.upstreamSha.slice(0,10))}</a>` : "—"}${m.upstreamUpdatedAt ? `<span style="color:var(--dim);font-size:.875rem;margin-left:.5rem">${fmtD(m.upstreamUpdatedAt)}</span>` : ""}</dd>
+    <dt>取り込み日時</dt><dd>${fmtDT(m.importedAt)}</dd>
+    <dt>追加提案</dt><dd>${m.proposalCount.toLocaleString()} 件（提案中 ${m.proposalOpenCount.toLocaleString()} 件）／ 同期 ${fmtDT(m.hotfixSyncedAt)}</dd>
+    <dt>このページの生成</dt><dd>${fmtDT(m.generatedAt)}</dd>`;
+}
+
+// ---------- 検索（元のスペースのサーバー実装と同じ判定） ----------
+function matches(value, cand, mode){
+  if (mode === "exact") return value === cand;
+  if (mode === "prefix") return value.startsWith(cand);
+  return value.includes(cand);
+}
+function anyMatch(value, cands, mode){
+  for (const c of cands) if (matches(value, c, mode)) return true;
+  return false;
+}
+
+function searchDict(q, target, mode, limit){
+  const kata = toKatakana(q);
+  const rubyCandidates = [...new Set([kata, q].filter((s) => s.length > 0))];
+  const wordCandidates = [...new Set([q, kata].filter((s) => s.length > 0))];
+
+  // 追加提案
+  const propRubyCandidates = [...new Set([...rubyCandidates, toHiragana(q)])];
+  let proposals = PROPOSALS.filter((p) => {
+    let hit = false;
+    if (target === "both" || target === "ruby"){
+      if (p.ruby && anyMatch(p.ruby, propRubyCandidates, mode)) hit = true;
+    }
+    if (target === "both" || target === "word"){
+      if (p.word && anyMatch(p.word, wordCandidates, mode)) hit = true;
+    }
+    if (!hit && anyMatch(p.title, [...new Set([...wordCandidates, ...propRubyCandidates])], mode)) hit = true;
+    return hit;
+  });
+  const exactP = (p) => (p.word === q || p.word === kata || p.ruby === kata || p.ruby === q || p.ruby === toHiragana(q)) ? 0 : 1;
+  proposals.sort((a, b) =>
+    exactP(a) - exactP(b) ||
+    (a.state === b.state ? 0 : a.state === "open" ? -1 : 1) ||
+    (a.updatedAt < b.updatedAt ? 1 : -1));
+  proposals = proposals.slice(0, 50);
+
+  // 本体辞書
+  const useRuby = target === "both" || target === "ruby";
+  const useWord = target === "both" || target === "word";
+  const hitIdx = [];
+  for (let i = 0; i < E_WORD.length; i++){
+    let hit = false;
+    if (useRuby && anyMatch(RUBYS[E_RUBY[i]], rubyCandidates, mode)) hit = true;
+    if (!hit && useWord && anyMatch(E_WORD[i], wordCandidates, mode)) hit = true;
+    if (hit) hitIdx.push(i);
+  }
+  hitIdx.sort((a, b) => E_SCORE[b] - E_SCORE[a]);
+  const seen = new Set();
+  const deduped = [];
+  for (const i of hitIdx){
+    const key = E_RUBY[i] + "\t" + E_WORD[i] + "\t" + E_LCID[i] + "\t" + E_RCID[i] + "\t" + E_MID[i];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(i);
+  }
+  const exactRank = (i) => {
+    const r = RUBYS[E_RUBY[i]], w = E_WORD[i];
+    return (w === q || w === kata || r === kata || r === q) ? 0 : 1;
+  };
+  deduped.sort((a, b) => exactRank(a) - exactRank(b) || E_SCORE[b] - E_SCORE[a]);
+  const foundExact = deduped.some((i) => exactRank(i) === 0);
+
+  let sameReadingWords = [];
+  if (deduped.some((i) => RUBYS[E_RUBY[i]] === kata)){
+    const same = [];
+    for (let i = 0; i < E_WORD.length; i++) if (RUBYS[E_RUBY[i]] === kata) same.push(i);
+    same.sort((a, b) => E_SCORE[b] - E_SCORE[a]);
+    sameReadingWords = [...new Set(same.map((i) => E_WORD[i]))].slice(0, 60);
+  }
+
+  return {
+    foundExact,
+    total: deduped.length,
+    entries: deduped.slice(0, limit).map((i) => {
+      const pos = posFor(E_LCID[i], E_RCID[i]);
+      return {
+        ruby: RUBYS[E_RUBY[i]], rubyHiragana: toHiragana(RUBYS[E_RUBY[i]]),
+        word: E_WORD[i], lcid: E_LCID[i], rcid: E_RCID[i], mid: E_MID[i], score: E_SCORE[i],
+        posLabel: pos?.label ?? null, posDetail: pos?.detail ?? null,
+      };
+    }),
+    sameReadingWords,
+    proposals,
+  };
+}
+
+// ---------- UI ----------
+let target = "both", mode = "exact";
+function segWire(id, set){
+  const el = document.getElementById(id);
+  el.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    for (const b of el.querySelectorAll("button")) b.classList.toggle("active", b === btn);
+    set(btn.dataset.v);
+  });
+}
+segWire("segTarget", (v) => (target = v));
+segWire("segMode", (v) => (mode = v));
+
+const qInput = document.getElementById("q");
+const clearBtn = document.getElementById("clearBtn");
+qInput.addEventListener("input", () => clearBtn.classList.toggle("hidden", !qInput.value));
+clearBtn.addEventListener("click", () => {
+  qInput.value = "";
+  document.getElementById("queryError").classList.add("hidden");
+  clearBtn.classList.add("hidden");
+  qInput.focus();
+});
+
+document.getElementById("searchForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = qInput.value.trim();
+  const err = document.getElementById("queryError");
+  if (!q){
+    err.textContent = "調べたい単語を入力してください。";
+    err.classList.remove("hidden");
+    return;
+  }
+  err.classList.add("hidden");
+  if (!ready) return;
+  const sec = document.getElementById("resultSec");
+  sec.innerHTML = `<p style="color:var(--dim)">検索中…</p>`;
+  // 重い走査を描画後に回す
+  setTimeout(() => renderResult(q, searchDict(q, target, mode, 100)), 10);
+});
+
+function renderResult(q, result){
+  const sec = document.getElementById("resultSec");
+  const modeLabel = mode === "exact" ? "完全一致" : mode === "prefix" ? "前方一致（完全一致を含む）" : "部分一致（完全一致を含む）";
+  let head = "";
+  if (result.foundExact){
+    head = `<div class="card">
+      <p class="verdict"><span class="dot" style="background:var(--moss)"></span>「${esc(q)}」は収録されています</p>
+      <p class="sub">${modeLabel} ${result.total.toLocaleString()} 件${result.total > result.entries.length ? `（上位${result.entries.length}件を表示）` : ""}</p>
+    </div>`;
+  } else if (result.total > 0){
+    head = `<div class="card">
+      <p class="verdict"><span class="dot" style="background:var(--dim)"></span>完全一致はありません</p>
+      <p class="sub">近い候補が ${result.total.toLocaleString()} 件あります${result.total > result.entries.length ? `（上位${result.entries.length}件を表示）` : ""}</p>
+      ${result.proposals.some((p) => p.state === "open") ? `<p class="note-strong">ただし、GitHub に追加提案が出ています（下記）</p>` : ""}
+    </div>`;
+  } else {
+    head = `<div class="card">
+      <p class="verdict"><span class="dot" style="background:var(--dim)"></span>「${esc(q)}」は収録されていません</p>
+      <p class="sub">${mode === "exact" ? "前方一致や部分一致に切り替えると、近い語が見つかる場合があります。" : "読みと表記の両方で見つかりませんでした。"}</p>
+      ${result.proposals.some((p) => p.state === "open") ? `<p class="note-strong">ただし、GitHub に追加提案が出ています（下記）</p>` : ""}
+    </div>`;
+  }
+
+  let list = "";
+  if (result.entries.length > 0){
+    list = `<ol class="results">` + result.entries.map((en) => `
+      <li>
+        <span class="word">${esc(en.word)}</span>
+        <span class="ruby">${esc(en.rubyHiragana)}<code>${esc(en.ruby)}</code></span>
+        ${en.posLabel ? `<span style="display:inline-flex;align-items:baseline;gap:.375rem"><span class="poschip">${esc(en.posLabel)}</span>${en.posDetail && en.posDetail !== en.posLabel ? `<span class="posdetail">${esc(en.posDetail)}</span>` : ""}</span>` : ""}
+        <span class="meta">score ${en.score.toFixed(1)} · ${en.lcid}/${en.rcid}/${en.mid}</span>
+      </li>`).join("") + `</ol>`;
+  }
+
+  let same = "";
+  if (result.sameReadingWords.length > 1){
+    same = `<div style="margin-top:2rem">
+      <h2 class="display">同じ読みの表記</h2>
+      <div class="chips">${result.sameReadingWords.map((w) => `<span class="chip">${esc(w)}</span>`).join("")}</div>
+    </div>`;
+  }
+
+  let props = "";
+  if (result.proposals.length > 0){
+    props = `<div style="margin-top:2.5rem">
+      <h2 class="display">GitHub の追加提案</h2>
+      <p class="sub">azooKey_hotfix_dictionary_storage のイシューから、同じ単語・読みの提案です。</p>
+      <ol class="proposals">` + result.proposals.map((p) => `
+        <li>
+          <span class="pword">${esc(p.word ?? p.title)}</span>
+          ${p.ruby ? `<span class="ruby">${esc(toHiragana(p.ruby))}<code>${esc(p.ruby)}</code></span>` : ""}
+          <span class="${p.state === "open" ? "state-open" : "state-closed"}">${p.state === "open" ? "提案中" : "クローズ"}</span>
+          <span class="meta"><a href="${esc(p.url)}" target="_blank" rel="noreferrer" style="text-decoration:underline">#${p.number}</a><span style="margin-left:.5rem">${fmtD(p.createdAt)}</span></span>
+        </li>`).join("") + `</ol>
+    </div>`;
+  }
+
+  sec.innerHTML = head + list + same + props;
+}
+
+document.getElementById("unlockForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pass = document.getElementById("pass").value;
+  const err = document.getElementById("unlockError");
+  const btn = document.getElementById("unlockBtn");
+  if (!pass) return;
+  err.classList.add("hidden");
+  btn.disabled = true;
+  try {
+    await unlock(pass);
+  } catch (ex) {
+    console.error(ex);
+    try { sessionStorage.removeItem("azdict-pass"); } catch {}
+    document.getElementById("loadBox").classList.add("hidden");
+    err.textContent = "開けませんでした。パスワードが違うか、読み込みに失敗しました。";
+    err.classList.remove("hidden");
+    btn.disabled = false;
+  }
+});
+
+// 同じタブで開き直した場合は、入力なしで復号し直す
+(async () => {
+  let saved = null;
+  try { saved = sessionStorage.getItem("azdict-pass"); } catch {}
+  if (saved){
+    try { await unlock(saved); } catch {}
+  }
+})();
+</script>
+</body>
+</html>

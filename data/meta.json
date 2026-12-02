@@ -1,0 +1,9 @@
+{
+ "encShards": [
+  "enc-00.txt",
+  "enc-01.txt",
+  "enc-02.txt",
+  "enc-03.txt"
+ ],
+ "format": 1
+}

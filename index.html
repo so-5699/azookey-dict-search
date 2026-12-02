@@ -49,8 +49,8 @@
   }
   .searchbox input::placeholder{font-size:1rem; color:var(--dim)}
   .clearbtn{flex-shrink:0; background:none; border:0; padding:0 .5rem; font-size:1.5rem; line-height:1; color:var(--dim); cursor:pointer; min-height:auto}
-  .pastebtn{flex-shrink:0; background:none; border:0; padding:0 .25rem 0 .75rem; font-size:.9375rem; font-weight:600; color:var(--accent); cursor:pointer; white-space:nowrap}
-  .submitbtn{flex-shrink:0; background:none; border:0; padding:0 1rem; font-size:17px; font-weight:600; color:var(--accent); cursor:pointer}
+  .pastebtn,.submitbtn{flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; background:none; border:0; padding:0 .65rem; color:var(--accent); cursor:pointer}
+  .pastebtn svg,.submitbtn svg{width:22px; height:22px; display:block}
   .submitbtn:disabled{opacity:.4}
   .error{margin-top:.5rem; font-size:.875rem; color:var(--danger)}
   .segs{display:flex; flex-direction:column; gap:.625rem; margin-top:1rem}
@@ -132,9 +132,9 @@
     <form id="searchForm">
       <div class="searchbox">
         <input id="q" aria-label="調べたい単語" placeholder="例：東京 ／ トウキョウ ／ とうきょう" autocomplete="off" />
-        <button type="button" id="pasteBtn" class="pastebtn">ペースト</button>
+        <button type="button" id="pasteBtn" class="pastebtn" aria-label="ペースト" title="ペースト"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1.5"/><rect x="9" y="1.8" width="6" height="4" rx="1" fill="var(--surface-alt)"/><path d="M9 11h6M9 15h6"/></svg></button>
         <button type="button" id="clearBtn" class="clearbtn hidden" aria-label="入力をクリア">×</button>
-        <button type="submit" id="submitBtn" class="submitbtn" disabled>検索</button>
+        <button type="submit" id="submitBtn" class="submitbtn" disabled aria-label="検索" title="検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
       </div>
       <p id="queryError" class="error hidden"></p>
       <div class="segs">

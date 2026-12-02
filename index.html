@@ -49,6 +49,7 @@
   }
   .searchbox input::placeholder{font-size:1rem; color:var(--dim)}
   .clearbtn{flex-shrink:0; background:none; border:0; padding:0 .5rem; font-size:1.5rem; line-height:1; color:var(--dim); cursor:pointer; min-height:auto}
+  .pastebtn{flex-shrink:0; background:none; border:0; padding:0 .25rem 0 .75rem; font-size:.9375rem; font-weight:600; color:var(--accent); cursor:pointer; white-space:nowrap}
   .submitbtn{flex-shrink:0; background:none; border:0; padding:0 1rem; font-size:17px; font-weight:600; color:var(--accent); cursor:pointer}
   .submitbtn:disabled{opacity:.4}
   .error{margin-top:.5rem; font-size:.875rem; color:var(--danger)}
@@ -131,6 +132,7 @@
     <form id="searchForm">
       <div class="searchbox">
         <input id="q" aria-label="調べたい単語" placeholder="例：東京 ／ トウキョウ ／ とうきょう" autocomplete="off" />
+        <button type="button" id="pasteBtn" class="pastebtn">ペースト</button>
         <button type="button" id="clearBtn" class="clearbtn hidden" aria-label="入力をクリア">×</button>
         <button type="submit" id="submitBtn" class="submitbtn" disabled>検索</button>
       </div>
@@ -458,6 +460,31 @@ clearBtn.addEventListener("click", () => {
   document.getElementById("queryError").classList.add("hidden");
   clearBtn.classList.add("hidden");
   qInput.focus();
+});
+
+const pasteBtn = document.getElementById("pasteBtn");
+pasteBtn.addEventListener("click", async () => {
+  const err = document.getElementById("queryError");
+  let text = "";
+  try {
+    text = await navigator.clipboard.readText();
+  } catch (ex) {
+    err.textContent = "ペーストできませんでした。入力欄を長押しして貼り付けてください。";
+    err.classList.remove("hidden");
+    qInput.focus();
+    return;
+  }
+  const pasted = (text ?? "").trim();
+  if (!pasted){
+    err.textContent = "クリップボードに文字がありませんでした。";
+    err.classList.remove("hidden");
+    return;
+  }
+  // 入力欄は貼り付けたものだけにして、そのまま検索する
+  qInput.value = pasted;
+  clearBtn.classList.remove("hidden");
+  err.classList.add("hidden");
+  document.getElementById("searchForm").requestSubmit();
 });
 
 document.getElementById("searchForm").addEventListener("submit", (e) => {

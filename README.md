@@ -16,7 +16,7 @@ GitHub Pages のサイト自体は公開されますが、辞書データはパ�
 
 `data/` 配下に置いてあるのは暗号化済みファイルだけです。
 
-- `enc-*.txt`：暗号化データ（Base64、先頭行は復号用のヘッダ）。中身は辞書本体 1,101,826 件・追加提案イシュー 2,053 件・IPADIC 品詞表・メタ情報を gzip 圧縮して暗号化したもの
+- `enc-*.txt`：暗号化データ（Base64、先頭行は復号用のヘッダ）。中身は辞書本体 1,101,826 件・追加提案イシュー 2,234 件・IPADIC 品詞表・メタ情報を gzip 圧縮して暗号化したもの
 - `meta.json`：暗号化シャードの一覧
 
 辞書データの出どころは [azooKey/azooKey_dictionary_storage](https://github.com/azooKey/azooKey_dictionary_storage)（Apache License 2.0、全文は `LICENSE` ファイル）です。出典と変更点は `NOTICE.md` にまとめています。データはスペース版が取り込んだ時点のスナップショットで、自動更新はされません。

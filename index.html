@@ -233,30 +233,12 @@ function b64ToBytes(b64){
   return out;
 }
 
-async function unlock(passphrase){
-  const loadBox = document.getElementById("loadBox");
-  const loadText = document.getElementById("loadText");
-  const loadFill = document.getElementById("loadFill");
-  loadBox.classList.remove("hidden");
-
-  // 暗号化シャードを集める
-  const meta = await (await fetch("data/meta.json")).json();
-  const names = meta.encShards;
-  const chunks = new Array(names.length);
-  let done = 0;
-  await Promise.all(names.map(async (name, i) => {
-    chunks[i] = await (await fetch("data/" + name)).text();
-    done++;
-    loadFill.style.width = Math.round((done / names.length) * 70) + "%";
-    loadText.textContent = `暗号化データを読み込んでいます… ${done}/${names.length}`;
-  }));
-  const joined = chunks.join("");
+// 暗号化バンドル（先頭行JSONヘッダ＋Base64本文）を復号し、
+// センチネル区切りのファイルを Map で返す。辞書本体と追加提案で共用。
+async function decryptBundle(joined, passphrase){
   const nl = joined.indexOf("\n");
   const header = JSON.parse(joined.slice(0, nl));
   const cipherBytes = b64ToBytes(joined.slice(nl + 1).replace(/\s+/g, ""));
-
-  // 鍵を導出して復号（パスワードが違うとここで失敗する）
-  loadText.textContent = "復号しています…";
   const baseKey = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey(
@@ -264,24 +246,71 @@ async function unlock(passphrase){
     baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
   const gz = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: b64ToBytes(header.iv) }, key, cipherBytes);
-
-  loadText.textContent = "展開しています…";
-  loadFill.style.width = "85%";
   const plainBuf = await new Response(
     new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip")),
   ).arrayBuffer();
   const plain = new TextDecoder().decode(plainBuf);
-
-  // センチネル区切りでファイルを復元
   const files = new Map();
   for (const part of plain.split("\u0001FILE:")){
     if (!part) continue;
     const cut = part.indexOf("\n");
     files.set(part.slice(0, cut), part.slice(cut + 1));
   }
+  return files;
+}
+
+async function unlock(passphrase){
+  const loadBox = document.getElementById("loadBox");
+  const loadText = document.getElementById("loadText");
+  const loadFill = document.getElementById("loadFill");
+  loadBox.classList.remove("hidden");
+
+  // 暗号化シャードを集める（辞書本体＋、あれば追加提案の別ファイル）
+  const meta = await (await fetch("data/meta.json")).json();
+  const names = meta.encShards;
+  const chunks = new Array(names.length);
+  let proposalsJoined = null;
+  let done = 0;
+  const total = names.length + (meta.proposalsEnc ? 1 : 0);
+  const tick = () => {
+    done++;
+    loadFill.style.width = Math.round((done / total) * 70) + "%";
+    loadText.textContent = `暗号化データを読み込んでいます… ${done}/${total}`;
+  };
+  await Promise.all([
+    ...names.map(async (name, i) => {
+      chunks[i] = await (await fetch("data/" + name)).text();
+      tick();
+    }),
+    ...(meta.proposalsEnc ? [(async () => {
+      const res = await fetch("data/" + meta.proposalsEnc);
+      if (res.ok) proposalsJoined = await res.text();
+      tick();
+    })()] : []),
+  ]);
+
+  // 鍵を導出して復号（パスワードが違うとここで失敗する）
+  loadText.textContent = "復号しています…";
+  const files = await decryptBundle(chunks.join(""), passphrase);
+
+  loadText.textContent = "展開しています…";
+  loadFill.style.width = "85%";
   MANIFEST = JSON.parse(files.get("manifest.json"));
   POS_BY_ID = JSON.parse(files.get("pos.json"));
   PROPOSALS = JSON.parse(files.get("proposals.json"));
+
+  // 追加提案は別ファイル（GitHub Actions が毎朝更新）があればそちらを優先。
+  // 無い／読めない場合は辞書バンドル同梱分をそのまま使う。
+  if (proposalsJoined){
+    try {
+      const propFiles = await decryptBundle(proposalsJoined, passphrase);
+      const propMeta = JSON.parse(propFiles.get("proposals-meta.json"));
+      PROPOSALS = JSON.parse(propFiles.get("proposals.json"));
+      MANIFEST.proposalCount = propMeta.proposalCount;
+      MANIFEST.proposalOpenCount = propMeta.proposalOpenCount;
+      MANIFEST.hotfixSyncedAt = propMeta.hotfixSyncedAt;
+    } catch { /* 同梱分で続行 */ }
+  }
   const texts = MANIFEST.shards.map((name) => files.get(name));
 
   let entryTotal = MANIFEST.entryCount;

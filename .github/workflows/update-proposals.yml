@@ -1,0 +1,38 @@
+name: 追加提案データを更新
+
+on:
+  schedule:
+    - cron: "0 22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-proposals
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: 追加提案を取得して暗号化
+        env:
+          DICT_PASSPHRASE: ${{ secrets.DICT_PASSPHRASE }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/update_proposals.mjs
+      - name: 変化があればコミット
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "変化なし。コミットしません。"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/proposals-enc.txt data/meta.json README.md
+          git commit -m "追加提案データを更新（$(TZ=Asia/Tokyo date +%Y-%m-%d)同期）"
+          git push

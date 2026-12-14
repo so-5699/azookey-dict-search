@@ -5,5 +5,9 @@
   "enc-02.txt",
   "enc-03.txt"
  ],
- "format": 1
+ "format": 2,
+ "proposalsEnc": "proposals-enc.txt",
+ "proposalsHash": "410dc26677e74c2e973801035e072f02dca899570865b419b584b9db4abefd7b",
+ "proposalCount": 2430,
+ "proposalOpenCount": 356
 }
